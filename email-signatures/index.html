@@ -71,11 +71,8 @@ const GOLD = '#9b6f3b';
 const INK = '#1a1a1a';
 const GREY = '#8a8a8a';
 const CDN = 'https://res.cloudinary.com/dyrpr9vtt/image/upload/brand/email-signature/';
-// The site logo is a light gold that disappears when a dark-mode mail app flips the black plate to white,
-// so the signature uses a Cloudinary recolour to a mid gold that reads on both black and white.
-const LOGO_TX = 'e_colorize:100,co_rgb:b5853f/';
 const IMG = {
-  logo: CDN.replace('brand/', LOGO_TX + 'brand/') + 'logo.png', // 1026×264 transparent logo, shown at 233×60 on a black cell
+  logo: CDN + 'logo.png', // the mrcharles.co header logo as is (1026×264 transparent), shown at 233×60 on the black plate
   mail: CDN + 'icon-mail.png',        // 42×42, shown at 14×14
   phone: CDN + 'icon-phone.png',      // 42×42, shown at 14×14
   facebook: CDN + 'icon-facebook.png',// 84×84, shown at 28×28
