@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mr Charles – Email Signatures</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: #f6f3ee; color: #1a1a1a; }
+  header { background: #0b0b0b; color: #fff; padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-family: Georgia, serif; font-weight: normal; font-size: 20px; letter-spacing: 2px; }
+  header span { font-size: 12px; color: #c9b08a; letter-spacing: 1px; }
+  nav { display: flex; gap: 4px; background: #fff; border-bottom: 1px solid #e4dccf; padding: 0 28px; }
+  nav button { background: none; border: none; border-bottom: 3px solid transparent; padding: 14px 20px; font-size: 14px; font-weight: 600; color: #777; cursor: pointer; letter-spacing: 0.5px; }
+  nav button:hover { color: #1a1a1a; }
+  nav button.active { color: #9b6f3b; border-bottom-color: #9b6f3b; }
+  main { display: grid; grid-template-columns: 460px 1fr; gap: 24px; padding: 24px 28px; }
+  .list { background: #fff; border: 1px solid #e4dccf; border-radius: 8px; overflow: hidden; align-self: start; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #f0ebe3; cursor: pointer; }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #faf7f2; }
+  .row.selected { background: #f3ebe0; }
+  .row .label { flex: 1; font-size: 14px; }
+  .row .label small { display: block; color: #999; font-size: 11px; margin-top: 2px; }
+  .row button { border: 1px solid #9b6f3b; background: #fff; color: #9b6f3b; border-radius: 4px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .row button:hover { background: #9b6f3b; color: #fff; }
+  .row button.primary { background: #9b6f3b; color: #fff; }
+  .row button.primary:hover { background: #7f5a2f; border-color: #7f5a2f; }
+  .preview { background: #fff; border: 1px solid #e4dccf; border-radius: 8px; padding: 24px; align-self: start; }
+  .preview h2 { margin: 0 0 4px; font-size: 15px; }
+  .preview p.hint { margin: 0 0 20px; font-size: 12px; color: #888; line-height: 1.5; }
+  .sigbox { border: 1px dashed #e4dccf; padding: 28px; overflow-x: auto; background: #fff; }
+  .modes { display: flex; gap: 6px; margin: 0 0 14px; }
+  .modes button { border: 1px solid #d9d0c2; background: #fff; color: #555; border-radius: 4px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .modes button.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  /* Simulates dark mode in Gmail / Outlook apps: light backgrounds are darkened and dark text
+     lightened (hue kept), while the already-black plate and all images are left as they are. */
+  .sigbox.dark { background: #121212; border-color: #333; }
+  .sigbox.dark > table { filter: invert(1) hue-rotate(180deg); }
+  .sigbox.dark img, .sigbox.dark td[bgcolor="#0b0b0b"] { filter: invert(1) hue-rotate(180deg); }
+  .sigbox.dark td[bgcolor="#0b0b0b"] img { filter: none; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1a1a1a; color: #fff; padding: 10px 18px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MR CHARLES · EMAIL SIGNATURES</h1>
+  <span>Click a name to preview · "Copy Signature" then paste into Gmail → Settings → See all settings → Signature</span>
+</header>
+
+<nav id="tabs"></nav>
+
+<main>
+  <div class="list" id="list"></div>
+  <div class="preview">
+    <h2 id="previewTitle"></h2>
+    <p class="hint">This is exactly what "Copy Signature" puts on your clipboard. In Gmail, open Settings → See all settings → General → Signature, create or select a signature, click inside the box and paste (⌘V / Ctrl+V), then scroll down and Save Changes.</p>
+    <div class="modes"><button class="active" data-mode="light">Light</button><button data-mode="dark">Dark mode (mail app)</button></div>
+    <div class="sigbox" id="previewBox"></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- brand ---------- */
+const GOLD = '#9b6f3b';
+const INK = '#1a1a1a';
+const GREY = '#8a8a8a';
+const CDN = 'https://res.cloudinary.com/dyrpr9vtt/image/upload/brand/email-signature/';
+// The site logo is a light gold that disappears when a dark-mode mail app flips the black plate to white,
+// so the signature uses a Cloudinary recolour to a mid gold that reads on both black and white.
+const LOGO_TX = 'e_colorize:100,co_rgb:b5853f/';
+const IMG = {
+  logo: CDN.replace('brand/', LOGO_TX + 'brand/') + 'logo.png', // 1026×264 transparent logo, shown at 233×60 on a black cell
+  mail: CDN + 'icon-mail.png',        // 42×42, shown at 14×14
+  phone: CDN + 'icon-phone.png',      // 42×42, shown at 14×14
+  facebook: CDN + 'icon-facebook.png',// 84×84, shown at 28×28
+  instagram: CDN + 'icon-instagram.png'
+};
+const SERIF = "Georgia,'Times New Roman',serif";
+const SANS = 'Helvetica,Arial,sans-serif';
+
+// The office team's promise, identical on every tab (must stay one line at 420 px).
+const SERVICES = 'Available 24/7 · Quick Response · Tailored Service';
+
+const SITES = [
+  { key: 'co', label: 'Sweden',  domain: 'mrcharles.co', url: 'https://www.mrcharles.co/', showPhone: true,
+    tagline: 'Premium Travel & Lifestyle Management in Sweden' },
+  { key: 'dk', label: 'Denmark', domain: 'mrcharles.dk', url: 'https://www.mrcharles.dk/',
+    tagline: 'Premium Travel & Lifestyle Management in Denmark' },
+  { key: 'es', label: 'Spain',   domain: 'mrcharles.es', url: 'https://www.mrcharles.es/',
+    tagline: 'Premium Travel & Lifestyle Management in Spain' },
+  { key: 'fi', label: 'Finland', domain: 'mrcharles.fi', url: 'https://www.mrcharles.fi/',
+    tagline: 'Premium Travel & Lifestyle Management in Finland' },
+  { key: 'no', label: 'Norway',  domain: 'mrcharles.no', url: 'https://www.mrcharles.no/',
+    tagline: 'Premium Travel & Lifestyle Management in Norway' },
+  // Hotel desk: the Sweden site and phone, but every signature uses the shared diplomat@ mailbox.
+  { key: 'hotel', label: 'Hotel', domain: 'mrcharles.co', url: 'https://www.mrcharles.co/', showPhone: true,
+    email: 'diplomat@mrcharles.co',
+    tagline: 'Premium Travel & Lifestyle Management in Sweden' }
+].map(s => ({ ...s, services: SERVICES }));
+
+const PA = { role: 'pa', title: 'Personal Assistant · Sales Team', email: 'sales@mrcharles.co', phone: '+46 72 750 06 90', tel: '+46727500690' };
+const TEAM = [
+  { name: 'Abdul Kadir',    ...PA },
+  { name: 'Anthony Friday', ...PA },
+  { name: 'Crystal Jones',  ...PA },
+  { name: 'Hiba Haseeb',    ...PA },
+  { name: 'Jacinta John',   ...PA },
+  { name: 'Kristine Clara', ...PA },
+  { name: 'Md Zahid',       ...PA },
+  { name: 'Peter Jenvier',  ...PA },
+  { name: 'Rezaul Karim',   ...PA },
+  { name: 'Sheikh Talha',   ...PA },
+  { name: 'Suman Sisodia',  ...PA },
+  { name: 'Michael Berglund', role: 'manager', title: 'Sales Manager', email: 'management@mrcharles.co', phone: '+46 72 750 06 96', tel: '+46727500696' }
+];
+
+const SOCIAL = [
+  { href: 'https://www.facebook.com/mrcharles.co/',  img: IMG.facebook,  alt: 'Facebook' },
+  { href: 'https://www.instagram.com/mrcharles.co/', img: IMG.instagram, alt: 'Instagram' }
+];
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ---------- signature (one layout, top to bottom, for every country) ---------- */
+// No ornaments: the black brand plate at the foot is the only division. Icons and text share one
+// explicit line-height so they sit on the same axis.
+const BLACK = '#0b0b0b';
+const CHAMPAGNE = '#d9c49c';
+const PLATE_GREY = '#a79d8d';
+function centred(inner, pad, extra) {
+  return `<tr><td align="center" style="padding:${pad}${extra ? ';' + extra : ''}">${inner}</td></tr>`;
+}
+function contact(icon, alt, href, text) {
+  return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tbody><tr>`
+    + `<td width="13" style="width:13px;height:13px;vertical-align:middle;padding:0 9px 0 0;line-height:0"><img src="${icon}" alt="${alt}" width="13" height="13" style="display:block;width:13px;height:13px;border:0"></td>`
+    + `<td style="height:13px;vertical-align:middle;font-family:${SANS};font-size:12px;line-height:13px;letter-spacing:0.5px;color:${INK}"><a href="${href}" style="color:${INK};text-decoration:none" target="_blank">${esc(text)}</a></td>`
+    + `</tr></tbody></table>`;
+}
+
+function buildSignature(p, site) {
+  const rows = [];
+
+  // 1. Identity — a plain 1px gold rule after the name and after the company line
+  const rule = (w) => `<div style="width:${w}px;height:1px;background-color:${GOLD};font-size:0;line-height:0">&nbsp;</div>`;
+  const divider = rule(32);
+  rows.push(centred(`<span style="font-family:${SERIF};font-size:19px;line-height:24px;letter-spacing:2.5px;color:${INK}">${esc(p.name)}</span>`, '24px 24px 0'));
+  rows.push(centred(rule(65), '10px 24px 0'));
+  rows.push(centred(`<span style="font-family:${SANS};font-size:9px;line-height:13px;letter-spacing:2.5px;text-transform:uppercase;color:${GOLD}">${esc(p.title)}</span>`, '10px 24px 0'));
+  rows.push(centred(`<span style="font-family:${SANS};font-size:9px;line-height:13px;letter-spacing:2px;text-transform:uppercase;color:${GREY}">Mr Charles Group</span>`, '0 24px 0'));
+  rows.push(centred(divider, '12px 24px 0'));
+
+  // 2. Contact
+  const contacts = [];
+  if (site.showPhone) contacts.push(contact(IMG.phone, 'Phone', 'tel:' + p.tel, p.phone));
+  const email = site.email || p.email;
+  contacts.push(contact(IMG.mail, 'Email', 'mailto:' + email, email));
+  contacts.forEach((c, i) => rows.push(centred(c, `${i === 0 ? 14 : 9}px 24px ${i === contacts.length - 1 ? 24 : 0}px`)));
+
+  // 3. Brand plate: logo, tagline, social, link — on black, set by background colour (not baked into the image)
+  const social = SOCIAL.map((s, i) => `<td style="padding:0 ${i < SOCIAL.length - 1 ? 12 : 0}px 0 0;line-height:0"><a href="${s.href}" target="_blank" style="display:block;line-height:0"><img src="${s.img}" alt="${s.alt}" width="26" height="26" style="display:block;width:26px;height:26px;border:0"></a></td>`).join('');
+  const plate = `<table cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse"><tbody>`
+    + `<tr><td align="center" style="padding:0;line-height:0;font-size:0"><a href="${site.url}" target="_blank" style="display:inline-block;line-height:0"><img src="${IMG.logo}" alt="Mr Charles – Enjoy life properly" width="233" height="60" style="display:block;width:233px;height:60px;border:0"></a></td></tr>`
+    + `<tr><td align="center" style="padding:16px 16px 0"><span style="font-family:${SERIF};font-style:italic;font-size:12px;line-height:18px;color:${CHAMPAGNE}">${esc(site.tagline)}</span></td></tr>`
+    + `<tr><td align="center" style="padding:0 8px 0"><span style="font-family:${SANS};font-size:9px;line-height:13px;letter-spacing:1px;text-transform:uppercase;color:${PLATE_GREY}">${esc(site.services)}</span></td></tr>`
+    + `<tr><td align="center" style="padding:14px 16px 0">${rule(32)}</td></tr>`
+    + `<tr><td align="center" style="padding:16px 16px 0"><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tbody><tr>${social}</tr></tbody></table></td></tr>`
+    + `<tr><td align="center" style="padding:18px 16px 0"><table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tbody><tr><td align="center" bgcolor="${GOLD}" style="background-color:${GOLD};padding:11px 28px"><a href="${site.url}" target="_blank" style="font-family:${SANS};font-size:9px;line-height:13px;font-weight:bold;letter-spacing:2.5px;text-transform:uppercase;color:#ffffff;text-decoration:none;display:inline-block">Explore our services</a></td></tr></tbody></table></td></tr>`
+    + `<tr><td align="center" style="padding:14px 16px 0"><a href="${site.url}" target="_blank" style="font-family:${SANS};font-size:9px;line-height:13px;letter-spacing:1.5px;color:${PLATE_GREY};text-decoration:none">${site.domain}</a></td></tr>`
+    + `</tbody></table>`;
+  // The gold border-top separates the plate from the identity block when a dark-mode mail app darkens the top half.
+  rows.push(`<tr><td bgcolor="${BLACK}" style="background-color:${BLACK};border-top:1px solid ${GOLD};padding:26px 24px 24px">${plate}</td></tr>`);
+
+  // Explicit bgcolor attributes and inline background-colors on both halves: mail apps that respect
+  // explicit colours in dark mode then leave the signature alone; those that invert get the
+  // mid-gold logo, gold discs and gold button, which stay legible on either background.
+  return `<table cellpadding="0" cellspacing="0" border="0" width="420" bgcolor="#ffffff" style="width:420px;max-width:420px;border-collapse:collapse;background-color:#ffffff;font-family:${SERIF}"><tbody>`
+    + rows.join('')
+    + `</tbody></table>`;
+}
+
+function plainSignature(p, site) {
+  const lines = [p.name, p.title, 'Mr Charles Group', '', site.tagline, site.services, ''];
+  if (site.showPhone) lines.push(p.phone);
+  lines.push(site.email || p.email, site.url);
+  return lines.join('\n');
+}
+
+/* ---------- clipboard ---------- */
+function copyViaEvent(html, plain) {
+  const handler = e => {
+    if (html) e.clipboardData.setData('text/html', html);
+    e.clipboardData.setData('text/plain', plain);
+    e.preventDefault();
+  };
+  document.addEventListener('copy', handler);
+  const ok = document.execCommand('copy');
+  document.removeEventListener('copy', handler);
+  return ok;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { return copyViaEvent(null, text); }
+}
+async function copyHtml(html, plain) {
+  try {
+    if (navigator.clipboard && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([plain], { type: 'text/plain' })
+      })]);
+      return true;
+    }
+  } catch (e) {}
+  return copyViaEvent(html, plain);
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+/* ---------- UI ---------- */
+const params = new URLSearchParams(location.search);
+let currentSite = SITES.find(s => s.key === params.get('site')) || SITES[0];
+let currentPerson = TEAM.find(p => p.name === params.get('person')) || TEAM[0];
+
+function renderTabs() {
+  const nav = document.getElementById('tabs');
+  nav.innerHTML = '';
+  SITES.forEach(site => {
+    const b = document.createElement('button');
+    b.textContent = site.label;
+    if (site === currentSite) b.classList.add('active');
+    b.onclick = () => { currentSite = site; renderTabs(); renderList(); renderPreview(); };
+    nav.appendChild(b);
+  });
+}
+
+function renderList() {
+  const list = document.getElementById('list');
+  list.innerHTML = '';
+  TEAM.forEach(p => {
+    const label = `${currentSite.label} - ${p.name}`;
+    const row = document.createElement('div');
+    row.className = 'row' + (p === currentPerson ? ' selected' : '');
+    row.innerHTML = `<div class="label">${esc(label)}${p.role === 'manager' ? '<small>Sales Manager</small>' : ''}</div>`;
+
+    const bName = document.createElement('button');
+    bName.textContent = 'Copy name';
+    bName.onclick = async e => { e.stopPropagation(); toast(await copyText(label) ? `Copied: ${label}` : 'Copy failed'); };
+
+    const bSig = document.createElement('button');
+    bSig.className = 'primary';
+    bSig.textContent = 'Copy Signature';
+    bSig.onclick = async e => {
+      e.stopPropagation();
+      currentPerson = p; renderList(); renderPreview();
+      const ok = await copyHtml(buildSignature(p, currentSite), plainSignature(p, currentSite));
+      toast(ok ? `Signature copied: ${label} — paste it into Gmail's signature box` : 'Copy failed');
+    };
+
+    row.appendChild(bName);
+    row.appendChild(bSig);
+    row.onclick = () => { currentPerson = p; renderList(); renderPreview(); };
+    list.appendChild(row);
+  });
+}
+
+function renderPreview() {
+  document.getElementById('previewTitle').textContent = `${currentSite.label} - ${currentPerson.name}`;
+  document.getElementById('previewBox').innerHTML = buildSignature(currentPerson, currentSite);
+}
+
+document.querySelectorAll('.modes button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.modes button').forEach(x => x.classList.toggle('active', x === b));
+    document.getElementById('previewBox').classList.toggle('dark', b.dataset.mode === 'dark');
+  };
+});
+if (params.get('mode') === 'dark') document.querySelector('.modes button[data-mode="dark"]').click();
+
+renderTabs();
+renderList();
+renderPreview();
+</script>
+</body>
+</html>
